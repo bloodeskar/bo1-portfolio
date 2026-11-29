@@ -1,0 +1,5 @@
+studio.db
+public/intro.mp4
+__pycache__/
+*.pyc
+.env
