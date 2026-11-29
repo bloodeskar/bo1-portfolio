@@ -1,36 +1,65 @@
 const $ = (id) => document.getElementById(id);
-const DEFAULT_AVATAR = "https://api.dicebear.com/7.x/adventurer/svg?seed=AnimeDev";
 
-let state = {
-  profile: {},
-  services: [],
-  user: JSON.parse(localStorage.getItem("dev_user") || "null"),
-  isAdmin: false,
-  adminData: { orders: [], users: [], messages: [] },
-  activeChatUserId: null,
-  ownerAvatarDraft: "",
-  userAvatarDraft: "",
+// УКАЖИ СВОЙ НИК В TELEGRAM БЕЗ @ (например: "bo1_dev")
+const TELEGRAM_USERNAME = "@boburbekpazilov";
+
+const PORTFOLIO_DATA = {
+  profile: {
+    name: "БОБУРБЕК",
+    status: "Открыт к заказам • Dev",
+    bio: "Разрабатываю Telegram-ботов, скрипты автоматизации, десктоп-приложения и стильные сайты. Работаю на Python, Java, HTML и CSS.",
+    avatar: "https://api.dicebear.com/7.x/adventurer/svg?seed=Boburbek",
+  },
+  services: [
+    {
+      title: "Telegram-бот под ключ",
+      stack: "Python",
+      price: "от 30$",
+      description: "Боты для магазинов, заявок, автоответов и интеграции с базами данных.",
+    },
+    {
+      title: "Скрипты и автоматизация",
+      stack: "Python",
+      price: "от 20$",
+      description: "Парсеры данных, автоматизация рутины, работа с API и файлами.",
+    },
+    {
+      title: "Приложения и бэкенд",
+      stack: "Java",
+      price: "от 45$",
+      description: "Надёжные программы, алгоритмы, серверная логика и учебные/рабочие проекты на Java.",
+    },
+    {
+      title: "Адаптивный сайт / Лендинг",
+      stack: "HTML / CSS",
+      price: "от 35$",
+      description: "Современная вёрстка с плавными анимациями, адаптацией под телефоны и чистым кодом.",
+    },
+  ],
 };
 
 function showToast(msg) {
   const t = $("toast");
+  if (!t) return;
   t.textContent = msg;
   t.classList.remove("hidden");
-  setTimeout(() => t.classList.add("hidden"), 3000);
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.add("hidden"), 3000);
 }
 
-function openModal(id) { $(id).classList.remove("hidden"); }
-function closeModal(id) { $(id).classList.add("hidden"); }
+function openModal(id) {
+  const el = $(id);
+  if (el) el.classList.remove("hidden");
+}
+
+function closeModal(id) {
+  const el = $(id);
+  if (el) el.classList.add("hidden");
+}
 
 document.querySelectorAll("[data-close]").forEach((btn) => {
   btn.addEventListener("click", () => closeModal(btn.dataset.close));
 });
-
-function readFileAsDataURL(file, cb) {
-  const reader = new FileReader();
-  reader.onload = () => cb(reader.result);
-  reader.readAsDataURL(file);
-}
 
 /* ================= ИНТРО-ВИДЕО ================= */
 function initIntro() {
@@ -38,487 +67,112 @@ function initIntro() {
   const video = $("introVideo");
   const unmuteBtn = $("unmuteBtn");
   const fallback = $("introFallback");
+  if (!overlay) return;
 
   const closeIntro = () => {
-    video.pause();
+    if (video && typeof video.pause === "function") video.pause();
     overlay.classList.add("fade-out");
     setTimeout(() => overlay.classList.add("hidden"), 600);
   };
 
-  $("skipIntroBtn").addEventListener("click", closeIntro);
-  $("enterSiteBtn").addEventListener("click", closeIntro);
-  video.addEventListener("ended", closeIntro);
+  if ($("skipIntroBtn")) $("skipIntroBtn").addEventListener("click", closeIntro);
+  if ($("enterSiteBtn")) $("enterSiteBtn").addEventListener("click", closeIntro);
 
-  video.addEventListener("error", () => {
-    video.classList.add("hidden");
-    unmuteBtn.classList.add("hidden");
-    fallback.classList.remove("hidden");
-  });
+  if (video) {
+    video.addEventListener("ended", closeIntro);
+    video.addEventListener("error", () => {
+      video.classList.add("hidden");
+      if (unmuteBtn) unmuteBtn.classList.add("hidden");
+      if (fallback) fallback.classList.remove("hidden");
+    });
 
-  video.play().catch(() => {
-    video.muted = true;
-    video.play().catch(() => {});
-    unmuteBtn.classList.remove("hidden");
-  });
+    video.play().catch(() => {
+      video.muted = true;
+      video.play().catch(() => {});
+      if (unmuteBtn) unmuteBtn.classList.remove("hidden");
+    });
 
-  unmuteBtn.addEventListener("click", () => {
-    video.muted = false;
-    video.play();
-    unmuteBtn.classList.add("hidden");
-  });
-}
-
-/* ================= ПУБЛИЧНЫЕ ДАННЫЕ ================= */
-async function loadPublicData() {
-  const res = await fetch("/api/public");
-  const data = await res.json();
-  state.profile = data.profile;
-  state.services = data.services;
-
-  $("profileName").textContent = state.profile.name || "БОБУРБЕК";
-  $("profileStatus").textContent = state.profile.status || "Открыт к заказам";
-  $("profileBio").textContent = state.profile.bio || "";
-  $("ownerAvatar").src = state.profile.avatar || DEFAULT_AVATAR;
-
-  // TELEGRAM (1/3): кнопка на сайте
-  const tg = (state.profile.telegram || "").replace(/^@/, "");
-  const tgBtn = $("telegramBtn");
-  if (tgBtn) {
-    if (tg) {
-      tgBtn.href = `https://t.me/${tg}`;
-      tgBtn.textContent = `✈ @${tg}`;
-      tgBtn.classList.remove("hidden");
-    } else {
-      tgBtn.classList.add("hidden");
+    if (unmuteBtn) {
+      unmuteBtn.addEventListener("click", () => {
+        video.muted = false;
+        video.play().catch(() => {});
+        unmuteBtn.classList.add("hidden");
+      });
     }
   }
-
-  $("servicesGrid").innerHTML = state.services
-    .map(
-      (s) => `
-      <div class="service-card">
-        <div class="service-meta">
-          <span class="service-stack">${s.stack}</span>
-          <span class="service-price">${s.price}</span>
-        </div>
-        <h3>${s.title}</h3>
-        <p class="service-desc">${s.description}</p>
-        <button class="btn-anime btn-sm" onclick="openOrderFor('${s.title.replace(/'/g, "")}')">⚡ Заказать</button>
-      </div>
-    `
-    )
-    .join("");
 }
 
-/* ================= ЗАЯВКИ ================= */
+/* ================= ОТРИСОВКА ПОРТФОЛИО ================= */
+function renderPortfolio() {
+  const { profile, services } = PORTFOLIO_DATA;
+
+  if ($("profileName")) $("profileName").textContent = profile.name;
+  if ($("profileStatus")) $("profileStatus").textContent = profile.status;
+  if ($("profileBio")) $("profileBio").textContent = profile.bio;
+  if ($("ownerAvatar")) $("ownerAvatar").src = profile.avatar;
+
+  const tg = TELEGRAM_USERNAME.replace(/^@/, "");
+  const tgBtn = $("telegramBtn");
+  if (tgBtn && tg) {
+    tgBtn.href = `https://t.me/${encodeURIComponent(tg)}`;
+    tgBtn.textContent = `✈ @${tg}`;
+  }
+
+  const grid = $("servicesGrid");
+  if (grid) {
+    grid.innerHTML = services
+      .map(
+        (s) => `
+        <div class="service-card">
+          <div class="service-meta">
+            <span class="service-stack">${s.stack}</span>
+            <span class="service-price">${s.price}</span>
+          </div>
+          <h3>${s.title}</h3>
+          <p class="service-desc">${s.description}</p>
+          <button class="btn-anime btn-sm" onclick="openOrderFor('${s.title.replace(/'/g, "")}')">⚡ Заказать</button>
+        </div>
+      `
+      )
+      .join("");
+  }
+}
+
+/* ================= ЗАЯВКА В TELEGRAM ================= */
 window.openOrderFor = (title) => {
-  $("orderService").value = title;
-  if (state.user) $("orderName").value = state.user.display_name || "";
+  if ($("orderService")) $("orderService").value = title;
   openModal("orderModal");
 };
 
-$("openOrderModalBtn").addEventListener("click", () => window.openOrderFor("Индивидуальный проект"));
+if ($("openOrderModalBtn")) {
+  $("openOrderModalBtn").addEventListener("click", () => window.openOrderFor("Индивидуальный проект"));
+}
 
-$("orderForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const res = await fetch("/api/orders", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      user_id: state.user ? state.user.id : null,
-      service_title: $("orderService").value,
-      client_name: $("orderName").value,
-      contact: $("orderContact").value,
-      details: $("orderDetails").value,
-    }),
-  });
-  const data = await res.json();
-  if (data.ok) {
+if ($("orderForm")) {
+  $("orderForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const service = ($("orderService")?.value || "Индивидуальный проект").trim();
+    const name = ($("orderName")?.value || "").trim();
+    const details = ($("orderDetails")?.value || "").trim();
+
+    const message = [
+      `Привет! Хочу заказать разработку:`,
+      `• Услуга: ${service}`,
+      name ? `• Имя: ${name}` : "",
+      details ? `• Задача: ${details}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const tg = TELEGRAM_USERNAME.replace(/^@/, "");
+    const url = `https://t.me/${encodeURIComponent(tg)}?text=${encodeURIComponent(message)}`;
+
     closeModal("orderModal");
     e.target.reset();
-    showToast(`Заявка ${data.order_id} отправлена!`);
-  }
-});
-
-/* ================= ПОЛЬЗОВАТЕЛИ И ПРОФИЛЬ ================= */
-function openUserArea() {
-  if (!state.user) {
-    openModal("authModal");
-  } else {
-    loadUserDashboard();
-    openModal("userModal");
-  }
+    showToast("Открываю Telegram с готовой заявкой...");
+    window.open(url, "_blank", "noopener");
+  });
 }
-
-$("userPanelBtn").addEventListener("click", openUserArea);
-$("heroChatBtn").addEventListener("click", openUserArea);
-
-document.querySelectorAll("[data-auth]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("[data-auth]").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    $("loginForm").classList.toggle("hidden", btn.dataset.auth !== "loginForm");
-    $("registerForm").classList.toggle("hidden", btn.dataset.auth !== "registerForm");
-  });
-});
-
-$("registerForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const res = await fetch("/api/auth/register", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      display_name: $("regName").value,
-      username: $("regUser").value,
-      password: $("regPass").value,
-    }),
-  });
-  const data = await res.json();
-  if (data.ok) {
-    state.user = data.user;
-    localStorage.setItem("dev_user", JSON.stringify(state.user));
-    closeModal("authModal");
-    e.target.reset();
-    openUserArea();
-    showToast("Профиль создан!");
-  } else {
-    showToast(data.error || "Ошибка регистрации");
-  }
-});
-
-$("loginForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const res = await fetch("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      username: $("loginUser").value,
-      password: $("loginPass").value,
-    }),
-  });
-  const data = await res.json();
-  if (data.ok) {
-    state.user = data.user;
-    localStorage.setItem("dev_user", JSON.stringify(state.user));
-    closeModal("authModal");
-    e.target.reset();
-    openUserArea();
-    showToast(`С возвращением, ${state.user.display_name}!`);
-  } else {
-    showToast(data.error || "Ошибка входа");
-  }
-});
-
-$("logoutBtn").addEventListener("click", () => {
-  state.user = null;
-  localStorage.removeItem("dev_user");
-  closeModal("userModal");
-  showToast("Ты вышел из аккаунта");
-});
-
-document.querySelectorAll("[data-utab]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("[data-utab]").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".utab-content").forEach((c) => c.classList.add("hidden"));
-    btn.classList.add("active");
-    $(btn.dataset.utab).classList.remove("hidden");
-  });
-});
-
-async function loadUserDashboard() {
-  if (!state.user) return;
-  const res = await fetch(`/api/user/data?user_id=${state.user.id}`);
-  const data = await res.json();
-  if (data.user) {
-    state.user = data.user;
-    localStorage.setItem("dev_user", JSON.stringify(state.user));
-  }
-  state.userAvatarDraft = state.user.avatar || "";
-  $("uAvatarPreview").src = state.userAvatarDraft || DEFAULT_AVATAR;
-  $("uEditName").value = state.user.display_name || "";
-  $("uEditBio").value = state.user.bio || "";
-
-  const chatBox = $("userChatBox");
-  chatBox.innerHTML = data.messages.length
-    ? data.messages
-        .map((m) => `<div class="chat-msg ${m.sender === "user" ? "me" : "them"}">${m.text}</div>`)
-        .join("")
-    : `<p style="color:#888">Напиши первое сообщение — я отвечу прямо здесь.</p>`;
-  chatBox.scrollTop = chatBox.scrollHeight;
-
-  $("userOrdersList").innerHTML = data.orders.length
-    ? data.orders
-        .map((o) => `<div class="admin-item"><div><strong>${o.id}</strong> — ${o.service_title}</div><span>${o.status}</span></div>`)
-        .join("")
-    : `<p>У тебя пока нет заявок.</p>`;
-}
-
-$("uAvatarFile").addEventListener("change", (e) => {
-  if (e.target.files[0]) {
-    readFileAsDataURL(e.target.files[0], (url) => {
-      state.userAvatarDraft = url;
-      $("uAvatarPreview").src = url;
-    });
-  }
-});
-
-$("userProfileForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const res = await fetch("/api/user/profile", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      user_id: state.user.id,
-      display_name: $("uEditName").value,
-      bio: $("uEditBio").value,
-      avatar: state.userAvatarDraft,
-    }),
-  });
-  const data = await res.json();
-  if (data.ok) {
-    state.user = data.user;
-    localStorage.setItem("dev_user", JSON.stringify(state.user));
-    showToast("Профиль обновлён!");
-  }
-});
-
-$("userChatForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const text = $("userChatInput").value.trim();
-  if (!text) return;
-  await fetch("/api/messages", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_id: state.user.id, sender: "user", text }),
-  });
-  $("userChatInput").value = "";
-  loadUserDashboard();
-});
-
-/* ================= СКРЫТЫЙ КАБИНЕТ ВЛАДЕЛЬЦА ================= */
-let logoClicks = 0;
-let clickTimer = null;
-
-function triggerAdminLogin() {
-  if (state.isAdmin) openAdminPanel();
-  else openModal("pinModal");
-}
-
-$("secretLogo").addEventListener("click", () => {
-  logoClicks++;
-  clearTimeout(clickTimer);
-  if (logoClicks >= 5) {
-    logoClicks = 0;
-    triggerAdminLogin();
-  } else {
-    clickTimer = setTimeout(() => (logoClicks = 0), 1200);
-  }
-});
-
-document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "l") {
-    e.preventDefault();
-    triggerAdminLogin();
-  }
-});
-
-$("pinForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const res = await fetch("/api/admin/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pin: $("pinInput").value }),
-  });
-  const data = await res.json();
-  if (data.ok) {
-    state.isAdmin = true;
-    closeModal("pinModal");
-    $("pinInput").value = "";
-    openAdminPanel();
-  } else {
-    showToast("Неверный PIN!");
-  }
-});
-
-document.querySelectorAll("[data-atab]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("[data-atab]").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".atab-content").forEach((c) => c.classList.add("hidden"));
-    btn.classList.add("active");
-    $(btn.dataset.atab).classList.remove("hidden");
-  });
-});
-
-async function openAdminPanel() {
-  const res = await fetch("/api/admin/data");
-  state.adminData = await res.json();
-
-  state.ownerAvatarDraft = state.profile.avatar || "";
-  $("ownerAvatarPreview").src = state.ownerAvatarDraft || DEFAULT_AVATAR;
-  $("editOwnerName").value = state.profile.name || "";
-  $("editOwnerStatus").value = state.profile.status || "";
-  $("editOwnerBio").value = state.profile.bio || "";
-  // TELEGRAM (2/3): поле в панели владельца
-  $("editOwnerTelegram").value = state.profile.telegram
-    ? `@${state.profile.telegram.replace(/^@/, "")}`
-    : "";
-
-  renderAdminOrders();
-  renderAdminServices();
-  renderAdminChats();
-  openModal("adminModal");
-}
-
-function renderAdminOrders() {
-  const list = state.adminData.orders;
-  $("adminOrdersList").innerHTML = list.length
-    ? list
-        .map(
-          (o) => `
-          <div class="admin-item">
-            <div>
-              <strong>${o.id} — ${o.service_title}</strong>
-              <div>${o.client_name} (${o.contact})</div>
-              <small>${o.details || ""}</small>
-            </div>
-            <select onchange="updateOrderStatus('${o.id}', this.value)">
-              ${["Новая", "В работе", "Выполнено", "Отменено"]
-                .map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`)
-                .join("")}
-            </select>
-          </div>
-        `
-        )
-        .join("")
-    : "<p>Заявок пока нет.</p>";
-}
-
-window.updateOrderStatus = async (id, status) => {
-  await fetch("/api/admin/order-status", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id, status }),
-  });
-  showToast(`Статус ${id} обновлён`);
-};
-
-function renderAdminServices() {
-  $("adminServicesList").innerHTML = state.services
-    .map(
-      (s) => `
-      <div class="admin-item">
-        <div><strong>${s.title}</strong> (${s.stack} • ${s.price})</div>
-        <button class="btn-danger" onclick="deleteService(${s.id})">Удалить</button>
-      </div>
-    `
-    )
-    .join("");
-}
-
-window.deleteService = async (id) => {
-  await fetch(`/api/admin/services/${id}`, { method: "DELETE" });
-  await loadPublicData();
-  renderAdminServices();
-  showToast("Услуга удалена");
-};
-
-$("addServiceForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  await fetch("/api/admin/services", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      title: $("newSrvTitle").value,
-      stack: $("newSrvStack").value,
-      price: $("newSrvPrice").value,
-      description: $("newSrvDesc").value,
-    }),
-  });
-  e.target.reset();
-  await loadPublicData();
-  renderAdminServices();
-  showToast("Услуга добавлена!");
-});
-
-function renderAdminChats() {
-  const users = state.adminData.users;
-  $("adminUsersList").innerHTML = users.length
-    ? users
-        .map(
-          (u) => `
-          <button class="chat-user-btn ${state.activeChatUserId === u.id ? "active" : ""}" onclick="selectAdminChat(${u.id})">
-            <img src="${u.avatar || DEFAULT_AVATAR}" alt="" />
-            <span>${u.display_name}</span>
-          </button>
-        `
-        )
-        .join("")
-    : "<p>Пользователей пока нет</p>";
-
-  if (state.activeChatUserId) {
-    const msgs = state.adminData.messages.filter((m) => m.user_id === state.activeChatUserId);
-    const box = $("adminChatBox");
-    box.innerHTML = msgs.length
-      ? msgs.map((m) => `<div class="chat-msg ${m.sender === "owner" ? "me" : "them"}">${m.text}</div>`).join("")
-      : "<p style='color:#888'>Сообщений пока нет</p>";
-    box.scrollTop = box.scrollHeight;
-    $("adminChatForm").classList.remove("hidden");
-  }
-}
-
-window.selectAdminChat = (uid) => {
-  state.activeChatUserId = uid;
-  renderAdminChats();
-};
-
-$("adminChatForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const text = $("adminChatInput").value.trim();
-  if (!text || !state.activeChatUserId) return;
-  await fetch("/api/messages", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_id: state.activeChatUserId, sender: "owner", text }),
-  });
-  $("adminChatInput").value = "";
-  const res = await fetch("/api/admin/data");
-  state.adminData = await res.json();
-  renderAdminChats();
-});
-
-$("ownerAvatarFile").addEventListener("change", (e) => {
-  if (e.target.files[0]) {
-    readFileAsDataURL(e.target.files[0], (url) => {
-      state.ownerAvatarDraft = url;
-      $("ownerAvatarPreview").src = url;
-    });
-  }
-});
-
-$("ownerProfileForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  await fetch("/api/admin/profile", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name: $("editOwnerName").value,
-      status: $("editOwnerStatus").value,
-      bio: $("editOwnerBio").value,
-      // TELEGRAM (3/3): отправка на сервер
-      telegram: $("editOwnerTelegram").value.trim().replace(/^@/, ""),
-      avatar: state.ownerAvatarDraft,
-      pin: $("editOwnerPin").value,
-    }),
-  });
-  $("editOwnerPin").value = "";
-  await loadPublicData();
-  showToast("Профиль и фото сохранены!");
-});
-
-/* ================= СТАРТ ================= */
-initIntro();
-loadPublicData();
-if (window.location.hash === "#admin") triggerAdminLogin();
 
 /* ================= АНИМАЦИЯ MONSTER: ДОЖДЬ, ИСКРЫ, МОЛНИЯ, ПАРАЛЛАКС ================= */
 function initBgAnimation() {
@@ -547,7 +201,6 @@ function initBgAnimation() {
     }
   });
 
-  // Редкая атмосферная молния
   setInterval(() => {
     if (lightning && Math.random() < 0.35) {
       lightning.style.opacity = "1";
@@ -559,7 +212,6 @@ function initBgAnimation() {
     }
   }, 5500);
 
-  // Дождь + красные/пепельные искры
   const drops = Array.from({ length: 75 }, () => ({
     x: Math.random() * w,
     y: Math.random() * h,
@@ -581,20 +233,21 @@ function initBgAnimation() {
   function draw() {
     ctx.clearRect(0, 0, w, h);
 
-    // Мягкий свет фонаря за курсором
     const glow = ctx.createRadialGradient(mouse.x, mouse.y, 10, mouse.x, mouse.y, 260);
     glow.addColorStop(0, "rgba(181, 33, 43, 0.14)");
     glow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
 
-    // Косой ночной дождь
     ctx.strokeStyle = "#b7c4d9";
     ctx.lineWidth = 1.1;
     for (const d of drops) {
       d.x -= 1.8;
       d.y += d.speed;
-      if (d.y > h) { d.y = -20; d.x = Math.random() * (w + 150); }
+      if (d.y > h) {
+        d.y = -20;
+        d.x = Math.random() * (w + 150);
+      }
       ctx.globalAlpha = d.alpha;
       ctx.beginPath();
       ctx.moveTo(d.x, d.y);
@@ -602,11 +255,13 @@ function initBgAnimation() {
       ctx.stroke();
     }
 
-    // Медленно поднимающиеся искры / пепел
     for (const e of embers) {
       e.x += e.vx + Math.sin(e.y * 0.02) * 0.3;
       e.y += e.vy;
-      if (e.y < -10) { e.y = h + 10; e.x = Math.random() * w; }
+      if (e.y < -10) {
+        e.y = h + 10;
+        e.x = Math.random() * w;
+      }
       ctx.globalAlpha = e.alpha;
       ctx.fillStyle = e.red ? "#d92b38" : "#dcd6c8";
       ctx.beginPath();
@@ -621,4 +276,7 @@ function initBgAnimation() {
   draw();
 }
 
+/* ================= СТАРТ ================= */
+initIntro();
+renderPortfolio();
 initBgAnimation();
